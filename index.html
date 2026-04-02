@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>הגדה אינטראקטיבית לפסח 🍷</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;700;900&family=Secular+One&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍷</text></svg>">
+</head>
+<body>
+    <!-- Wine counter -->
+    <div class="wine-counter" id="wineCounter">
+        <span class="wine-icon">🍷</span>
+        <span id="wineCount">0</span>/4 כוסות
+    </div>
+
+    <!-- Progress bar -->
+    <div class="progress-bar">
+        <div class="progress-fill" id="progressFill"></div>
+    </div>
+
+    <!-- Landing screen -->
+    <section class="screen active" id="landing">
+        <div class="content">
+            <div class="hero-emoji">🕯️</div>
+            <h1>הגדה של פסח</h1>
+            <p class="subtitle">חוויה אינטראקטיבית</p>
+            <p class="year">פסח תשפ״ו • 2026</p>
+            <button class="btn-primary" onclick="startSeder()">בואו נתחיל 🍷</button>
+            <p class="hint">15 שלבי הסדר • שירים • חידות • טריוויה</p>
+        </div>
+    </section>
+
+    <!-- Steps container -->
+    <section class="screen" id="sederSteps">
+        <div class="step-content" id="stepContent"></div>
+    </section>
+
+    <!-- Confetti canvas -->
+    <canvas id="confetti"></canvas>
+
+    <script src="haggadah.js"></script>
+</body>
+</html>

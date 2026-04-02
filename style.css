@@ -1,0 +1,459 @@
+/* === Reset & Base === */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+    --gold: #c8a84e;
+    --gold-light: #f5e6b8;
+    --wine: #722f37;
+    --wine-dark: #4a1c23;
+    --cream: #faf6ee;
+    --brown: #3e2723;
+    --green: #4a7c59;
+    --blue: #2c5f7c;
+}
+
+body {
+    font-family: 'Frank Ruhl Libre', serif;
+    background: var(--cream);
+    color: var(--brown);
+    min-height: 100vh;
+    overflow-x: hidden;
+}
+
+/* === Wine Counter === */
+.wine-counter {
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    background: var(--wine);
+    color: white;
+    padding: 8px 16px;
+    border-radius: 30px;
+    font-family: 'Secular One', sans-serif;
+    font-size: 1rem;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    opacity: 0;
+    transition: opacity 0.5s;
+    box-shadow: 0 4px 15px rgba(114, 47, 55, 0.3);
+}
+
+.wine-counter.visible { opacity: 1; }
+.wine-icon { font-size: 1.3rem; }
+
+/* === Progress Bar === */
+.progress-bar {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 100%;
+    height: 4px;
+    background: rgba(0,0,0,0.1);
+    z-index: 100;
+}
+
+.progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--gold), var(--wine));
+    width: 0%;
+    transition: width 0.5s ease;
+}
+
+/* === Screens === */
+.screen {
+    display: none;
+    min-height: 100vh;
+    justify-content: center;
+    align-items: center;
+}
+
+.screen.active {
+    display: flex;
+}
+
+/* === Landing === */
+#landing {
+    background: linear-gradient(135deg, var(--wine-dark) 0%, var(--wine) 50%, #8b3a42 100%);
+    color: white;
+    text-align: center;
+}
+
+#landing .content {
+    padding: 40px 20px;
+    max-width: 500px;
+}
+
+.hero-emoji {
+    font-size: 5rem;
+    margin-bottom: 20px;
+    animation: float 3s ease-in-out infinite;
+}
+
+@keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-15px); }
+}
+
+#landing h1 {
+    font-size: 3rem;
+    font-weight: 900;
+    margin-bottom: 10px;
+    text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+}
+
+.subtitle {
+    font-size: 1.3rem;
+    color: var(--gold-light);
+    margin-bottom: 5px;
+}
+
+.year {
+    font-size: 1rem;
+    color: rgba(255,255,255,0.6);
+    margin-bottom: 40px;
+}
+
+.hint {
+    margin-top: 20px;
+    font-size: 0.9rem;
+    color: rgba(255,255,255,0.5);
+}
+
+/* === Buttons === */
+.btn-primary {
+    background: var(--gold);
+    color: var(--brown);
+    border: none;
+    padding: 16px 48px;
+    font-size: 1.3rem;
+    font-family: 'Secular One', sans-serif;
+    border-radius: 50px;
+    cursor: pointer;
+    transition: all 0.3s;
+    box-shadow: 0 4px 20px rgba(200, 168, 78, 0.4);
+}
+
+.btn-primary:hover {
+    transform: scale(1.05);
+    box-shadow: 0 6px 25px rgba(200, 168, 78, 0.6);
+}
+
+.btn-nav {
+    background: var(--wine);
+    color: white;
+    border: none;
+    padding: 12px 36px;
+    font-size: 1.1rem;
+    font-family: 'Secular One', sans-serif;
+    border-radius: 50px;
+    cursor: pointer;
+    transition: all 0.3s;
+    margin: 5px;
+}
+
+.btn-nav:hover { transform: scale(1.05); background: var(--wine-dark); }
+
+.btn-small {
+    background: white;
+    color: var(--wine);
+    border: 2px solid var(--wine);
+    padding: 10px 24px;
+    font-size: 1rem;
+    font-family: 'Secular One', sans-serif;
+    border-radius: 30px;
+    cursor: pointer;
+    transition: all 0.3s;
+    margin: 5px;
+}
+
+.btn-small:hover { background: var(--wine); color: white; }
+.btn-small.selected { background: var(--wine); color: white; }
+
+.btn-sing {
+    background: var(--green);
+    color: white;
+    border: none;
+    padding: 12px 32px;
+    font-size: 1.1rem;
+    font-family: 'Secular One', sans-serif;
+    border-radius: 50px;
+    cursor: pointer;
+    transition: all 0.3s;
+    margin: 5px;
+}
+
+.btn-sing:hover { transform: scale(1.05); }
+
+/* === Step Content === */
+#sederSteps {
+    padding: 0;
+    flex-direction: column;
+}
+
+.step-content {
+    width: 100%;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 80px 20px 40px;
+}
+
+.step-card {
+    background: white;
+    border-radius: 24px;
+    padding: 40px 30px;
+    max-width: 600px;
+    width: 100%;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.08);
+    text-align: center;
+    animation: slideUp 0.5s ease;
+}
+
+@keyframes slideUp {
+    from { opacity: 0; transform: translateY(30px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.step-number {
+    display: inline-block;
+    background: var(--gold);
+    color: var(--brown);
+    width: 45px;
+    height: 45px;
+    line-height: 45px;
+    border-radius: 50%;
+    font-family: 'Secular One', sans-serif;
+    font-size: 1.2rem;
+    margin-bottom: 15px;
+}
+
+.step-emoji {
+    font-size: 4rem;
+    margin: 15px 0;
+}
+
+.step-title {
+    font-size: 2rem;
+    font-weight: 900;
+    color: var(--wine);
+    margin-bottom: 5px;
+}
+
+.step-subtitle {
+    font-size: 1.1rem;
+    color: var(--gold);
+    font-family: 'Secular One', sans-serif;
+    margin-bottom: 20px;
+}
+
+.step-text {
+    font-size: 1.15rem;
+    line-height: 1.8;
+    color: #555;
+    margin-bottom: 20px;
+}
+
+.step-text.hebrew-prayer {
+    font-size: 1.4rem;
+    color: var(--brown);
+    line-height: 2;
+    direction: rtl;
+}
+
+/* === Interactive Elements === */
+.trivia-box {
+    background: var(--gold-light);
+    border-radius: 16px;
+    padding: 25px;
+    margin: 20px 0;
+    text-align: center;
+}
+
+.trivia-box h3 {
+    color: var(--wine);
+    font-size: 1.2rem;
+    margin-bottom: 15px;
+}
+
+.trivia-options { margin: 15px 0; }
+
+.trivia-result {
+    margin-top: 15px;
+    font-size: 1.1rem;
+    font-weight: 700;
+    min-height: 30px;
+}
+
+.correct { color: var(--green); }
+.wrong { color: #c0392b; }
+
+.fun-fact {
+    background: linear-gradient(135deg, #e8f5e9, #f1f8e9);
+    border-radius: 16px;
+    padding: 20px;
+    margin: 20px 0;
+    border-right: 4px solid var(--green);
+    text-align: right;
+}
+
+.fun-fact::before { content: '💡 '; }
+
+.song-box {
+    background: linear-gradient(135deg, #fce4ec, #fff3e0);
+    border-radius: 16px;
+    padding: 25px;
+    margin: 20px 0;
+    text-align: center;
+}
+
+.song-lyrics {
+    font-size: 1.2rem;
+    line-height: 2;
+    white-space: pre-line;
+    display: none;
+    margin: 15px 0;
+    text-align: right;
+}
+
+.song-lyrics.visible { display: block; }
+
+/* === Navigation === */
+.nav-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 25px;
+    flex-wrap: wrap;
+}
+
+/* === Confetti === */
+#confetti {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 200;
+}
+
+/* === Mobile === */
+@media (max-width: 500px) {
+    #landing h1 { font-size: 2.2rem; }
+    .step-card { padding: 30px 20px; }
+    .step-title { font-size: 1.6rem; }
+    .step-emoji { font-size: 3rem; }
+    .btn-primary { padding: 14px 36px; font-size: 1.1rem; }
+}
+
+/* === Seder Plate === */
+.seder-plate {
+    position: relative;
+    width: 280px;
+    height: 280px;
+    margin: 20px auto;
+}
+
+.plate-circle {
+    width: 280px;
+    height: 280px;
+    border: 3px solid var(--gold);
+    border-radius: 50%;
+    position: relative;
+}
+
+.plate-item {
+    position: absolute;
+    width: 70px;
+    height: 70px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.3s;
+    font-size: 0.75rem;
+    text-align: center;
+}
+
+.plate-item:hover { transform: scale(1.2); }
+.plate-item .item-emoji { font-size: 2rem; }
+.plate-item .item-name { font-weight: 700; margin-top: 2px; }
+
+.plate-tooltip {
+    display: none;
+    background: var(--wine);
+    color: white;
+    padding: 15px;
+    border-radius: 12px;
+    margin-top: 15px;
+    font-size: 1rem;
+    line-height: 1.6;
+    max-width: 400px;
+    text-align: right;
+}
+
+.plate-tooltip.visible { display: block; }
+
+/* === Plague animation === */
+.plagues-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    margin: 20px 0;
+    max-width: 400px;
+}
+
+.plague-item {
+    background: white;
+    border: 2px solid #eee;
+    border-radius: 12px;
+    padding: 12px 8px;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-align: center;
+}
+
+.plague-item:hover { border-color: var(--wine); }
+.plague-item.revealed {
+    background: var(--wine);
+    color: white;
+    border-color: var(--wine);
+}
+
+.plague-item .plague-emoji { font-size: 1.5rem; }
+.plague-item .plague-name { font-size: 0.75rem; margin-top: 4px; font-weight: 700; }
+
+/* === Dayenu bounce === */
+.dayenu-line {
+    font-size: 1.3rem;
+    padding: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    border-radius: 8px;
+}
+
+.dayenu-line:hover { background: var(--gold-light); }
+.dayenu-line.bounce {
+    animation: dayenuBounce 0.5s ease;
+    color: var(--wine);
+}
+
+@keyframes dayenuBounce {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.15); }
+}
+
+/* === Counting animation === */
+.count-display {
+    font-size: 4rem;
+    font-weight: 900;
+    color: var(--wine);
+    margin: 20px 0;
+    font-family: 'Secular One', sans-serif;
+    transition: all 0.3s;
+}
