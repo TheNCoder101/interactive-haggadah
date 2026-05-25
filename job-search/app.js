@@ -105,6 +105,9 @@ function handleFileSelect(file) {
     STATE.resumeMimeType = 'application/pdf';
     document.getElementById('fileSelected').textContent = `✓ ${file.name}`;
   };
+  reader.onerror = () => {
+    showError('resumeError', 'Could not read file. Try pasting your resume text instead.');
+  };
   reader.readAsArrayBuffer(file);
 }
 
@@ -225,6 +228,9 @@ async function handleFindJobsClick() {
 
   try {
     const jobs = await apiSearchJobs(10);
+    if (!Array.isArray(jobs) || jobs.length === 0) {
+      throw new Error('No jobs found for your profile. Try broadening your preferences.');
+    }
     STATE.jobQueue = jobs;
     updateStats();
     showScreen('screenSwipe');
@@ -307,7 +313,7 @@ function createCardElement(job) {
       ${skills.map((s) => `<span class="skill-tag">${esc(s)}</span>`).join('')}
     </div>
 
-    ${job.applicationUrl ? `<a class="card-apply" href="${esc(job.applicationUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">View Job Posting →</a>` : ''}
+    ${job.applicationUrl ? `<a class="card-apply" href="${esc(safeUrl(job.applicationUrl))}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">View Job Posting →</a>` : ''}
 
     <div class="card-overlay card-overlay--yes">SAVE</div>
     <div class="card-overlay card-overlay--no">SKIP</div>
@@ -327,12 +333,24 @@ function renderCardStack() {
           <div class="card-empty-icon">🔍</div>
           <p>Finding more matches...</p>
         </div>`;
+    } else if (STATE.totalSwiped === 0) {
+      // Came from preferences but got 0 jobs somehow — shouldn't happen, but safety net
+      stack.innerHTML = `
+        <div class="card-empty">
+          <div class="card-empty-icon">🤔</div>
+          <p>No matching jobs found.</p>
+          <button onclick="showScreen('screenPrefs')" style="
+            margin-top:12px;padding:8px 18px;background:var(--brand);color:white;
+            border-radius:8px;font-weight:600;font-size:.875rem;border:none;cursor:pointer;">
+            ← Adjust Preferences
+          </button>
+        </div>`;
     } else {
       stack.innerHTML = `
         <div class="card-empty">
           <div class="card-empty-icon">🎉</div>
           <p>You've seen all available jobs!</p>
-          <p style="font-size:.8rem;color:var(--text-muted);margin-top:4px">Check your saved jobs</p>
+          <p style="font-size:.8rem;color:var(--text-muted);margin-top:4px">Check your saved jobs above</p>
         </div>`;
     }
     return;
@@ -526,7 +544,7 @@ function renderLikedJobs() {
       </div>
       <div class="liked-card-right">
         <div class="liked-card-score">${job.matchScore || 0}%</div>
-        ${job.applicationUrl ? `<a class="liked-card-apply" href="${esc(job.applicationUrl)}" target="_blank" rel="noopener noreferrer">Apply →</a>` : ''}
+        ${job.applicationUrl ? `<a class="liked-card-apply" href="${esc(safeUrl(job.applicationUrl))}" target="_blank" rel="noopener noreferrer">Apply →</a>` : ''}
       </div>
     </div>
   `
@@ -538,35 +556,55 @@ function renderLikedJobs() {
    API Calls
    ===================================================== */
 async function apiAnalyzeResume(payload) {
-  const res = await fetch('/api/analyze-resume', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || 'Failed to analyze resume');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30_000);
+  try {
+    const res = await fetch('/api/analyze-resume', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to analyze resume');
+    }
+    return res.json();
+  } catch (err) {
+    if (err.name === 'AbortError') throw new Error('Analysis timed out. Please try again.');
+    throw err;
+  } finally {
+    clearTimeout(timer);
   }
-  return res.json();
 }
 
 async function apiSearchJobs(count = 10) {
-  const res = await fetch('/api/search-jobs', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      resumeAnalysis: STATE.resumeAnalysis,
-      preferences: STATE.preferences,
-      likedJobs: STATE.likedJobs.slice(-10),
-      skippedJobs: STATE.skippedJobs.slice(-10),
-      count,
-    }),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || 'Job search failed');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 90_000);
+  try {
+    const res = await fetch('/api/search-jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        resumeAnalysis: STATE.resumeAnalysis,
+        preferences: STATE.preferences,
+        likedJobs: STATE.likedJobs.slice(-10),
+        skippedJobs: STATE.skippedJobs.slice(-10),
+        count,
+      }),
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Job search failed');
+    }
+    return res.json();
+  } catch (err) {
+    if (err.name === 'AbortError') throw new Error('Job search timed out. Please try again.');
+    throw err;
+  } finally {
+    clearTimeout(timer);
   }
-  return res.json();
 }
 
 /* =====================================================
@@ -579,6 +617,12 @@ function esc(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
+}
+
+function safeUrl(url) {
+  if (typeof url !== 'string') return '#';
+  const trimmed = url.trim();
+  return trimmed.startsWith('http://') || trimmed.startsWith('https://') ? trimmed : '#';
 }
 
 function showError(elementId, message) {
