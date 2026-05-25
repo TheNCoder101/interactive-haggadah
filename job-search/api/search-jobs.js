@@ -1,18 +1,18 @@
-import Anthropic from '@anthropic-ai/sdk';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 
-const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
-const webSearchTool = {
+const webSearchDeclaration = {
   name: 'web_search',
   description:
     'Search the web for real job openings. Use targeted queries for specific job boards. ' +
     'Good query patterns: "senior react engineer remote site:greenhouse.io", ' +
-    '"product manager new york linkedin.com/jobs", "data scientist contract lever.co 2024"',
-  input_schema: {
-    type: 'object',
+    '"product manager new york linkedin.com/jobs", "data scientist contract lever.co 2025"',
+  parameters: {
+    type: 'OBJECT',
     properties: {
       query: {
-        type: 'string',
+        type: 'STRING',
         description: 'Search query to find real job postings',
       },
     },
@@ -126,6 +126,18 @@ function stripFences(text) {
     .trim();
 }
 
+function parseJobsFromText(text) {
+  const jsonStr = stripFences(text);
+  try {
+    const parsed = JSON.parse(jsonStr);
+    if (Array.isArray(parsed)) return parsed;
+    // Sometimes model wraps in an object
+    return parsed.jobs || parsed.results || Object.values(parsed)[0];
+  } catch {
+    return null;
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -161,53 +173,49 @@ export default async function handler(req, res) {
     count
   );
 
-  const messages = [
-    {
-      role: 'user',
-      content: `Find ${count} real, currently open job positions for this candidate. Search thoroughly across multiple job boards.`,
-    },
-  ];
+  const model = genAI.getGenerativeModel({
+    model: 'gemini-1.5-flash',
+    systemInstruction: systemPrompt,
+    tools: [{ functionDeclarations: [webSearchDeclaration] }],
+    generationConfig: { maxOutputTokens: 4096 },
+  });
 
+  const chat = model.startChat();
   const MAX_TURNS = 12;
   let turns = 0;
 
   try {
+    let result = await chat.sendMessage(
+      `Find ${count} real, currently open job positions for this candidate. Search thoroughly across multiple job boards.`
+    );
+
     while (turns < MAX_TURNS) {
       turns++;
 
-      const response = await client.messages.create({
-        model: 'claude-sonnet-4-6',
-        max_tokens: 4096,
-        system: systemPrompt,
-        tools: [webSearchTool],
-        messages,
-      });
+      const candidate = result.response.candidates?.[0];
+      if (!candidate) {
+        return res.status(500).json({ error: 'Agent returned no response' });
+      }
 
-      if (response.stop_reason === 'end_turn') {
-        const textBlock = response.content.find((b) => b.type === 'text');
-        if (!textBlock) {
+      if (candidate.finishReason === 'SAFETY') {
+        return res.status(500).json({ error: 'Response blocked by safety filters. Try different preferences.' });
+      }
+
+      const parts = candidate.content?.parts || [];
+      const fnParts = parts.filter((p) => p.functionCall);
+
+      if (fnParts.length === 0) {
+        // No function calls — model is done, extract the JSON
+        const textPart = parts.find((p) => p.text);
+        if (!textPart) {
           return res.status(500).json({ error: 'Agent returned no text output' });
         }
 
-        const jsonStr = stripFences(textBlock.text);
-        let jobs;
-        try {
-          jobs = JSON.parse(jsonStr);
-        } catch {
-          // Sometimes the agent returns a JSON object with a jobs property
-          try {
-            const wrapper = JSON.parse(jsonStr);
-            jobs = wrapper.jobs || wrapper.results || Object.values(wrapper)[0];
-          } catch {
-            return res.status(500).json({ error: 'Failed to parse job results. Please try again.' });
-          }
-        }
-
+        const jobs = parseJobsFromText(textPart.text);
         if (!Array.isArray(jobs)) {
-          return res.status(500).json({ error: 'Unexpected response format from agent' });
+          return res.status(500).json({ error: 'Failed to parse job results. Please try again.' });
         }
 
-        // Stamp IDs for any jobs missing them
         jobs.forEach((job, i) => {
           if (!job.id) job.id = `job-${Date.now()}-${i}`;
         });
@@ -215,37 +223,37 @@ export default async function handler(req, res) {
         return res.status(200).json(jobs);
       }
 
-      if (response.stop_reason === 'tool_use') {
-        messages.push({ role: 'assistant', content: response.content });
+      // Execute all function calls in parallel
+      const fnResponses = await Promise.all(
+        fnParts.map(async (part) => {
+          let searchResults = [];
+          try {
+            searchResults = await braveSearch(part.functionCall.args.query);
+          } catch (err) {
+            console.error('Search error for query:', part.functionCall.args.query, err);
+          }
+          return {
+            functionResponse: {
+              name: part.functionCall.name,
+              response: { results: searchResults },
+            },
+          };
+        })
+      );
 
-        const toolUseBlocks = response.content.filter((b) => b.type === 'tool_use');
-        const toolResults = await Promise.all(
-          toolUseBlocks.map(async (tu) => {
-            let searchResults = [];
-            try {
-              searchResults = await braveSearch(tu.input.query);
-            } catch (err) {
-              console.error('Search error for query:', tu.input.query, err);
-            }
-            return {
-              type: 'tool_result',
-              tool_use_id: tu.id,
-              content: JSON.stringify(searchResults),
-            };
-          })
-        );
-
-        messages.push({ role: 'user', content: toolResults });
-        continue;
-      }
-
-      // Unexpected stop reason (max_tokens, etc.)
-      break;
+      result = await chat.sendMessage(fnResponses);
     }
 
     return res.status(500).json({ error: 'Agent did not complete within expected turns' });
   } catch (err) {
     console.error('search-jobs error:', err);
+    const msg = err?.message || '';
+    if (msg.includes('API_KEY') || msg.includes('403')) {
+      return res.status(401).json({ error: 'Invalid Gemini API key. Check your key at aistudio.google.com.' });
+    }
+    if (msg.includes('429')) {
+      return res.status(429).json({ error: 'Rate limit reached. Wait a moment and try again (free tier: 15 requests/min).' });
+    }
     return res.status(500).json({ error: 'Job search failed. Please try again.' });
   }
 }

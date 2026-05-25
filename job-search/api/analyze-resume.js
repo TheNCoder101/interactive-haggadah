@@ -1,6 +1,6 @@
-import Anthropic from '@anthropic-ai/sdk';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 
-const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
 const ANALYSIS_PROMPT = `You are an expert resume parser. Extract structured information from the resume provided.
 
@@ -23,6 +23,14 @@ Rules:
 - If a field cannot be determined, use an empty string or empty array
 - Do not add any fields beyond those listed above`;
 
+function stripFences(text) {
+  return text
+    .replace(/^```json\s*/m, '')
+    .replace(/^```\s*/m, '')
+    .replace(/```\s*$/m, '')
+    .trim();
+}
+
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -44,43 +52,36 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Resume content is required' });
   }
 
-  let messageContent;
-  if (resumeBase64) {
-    messageContent = [
-      {
-        type: 'document',
-        source: {
-          type: 'base64',
-          media_type: mimeType || 'application/pdf',
-          data: resumeBase64,
-        },
-      },
-      { type: 'text', text: ANALYSIS_PROMPT },
-    ];
-  } else {
-    messageContent = `${ANALYSIS_PROMPT}\n\n<resume>\n${resumeText.slice(0, 40000)}\n</resume>`;
-  }
+  const model = genAI.getGenerativeModel({
+    model: 'gemini-1.5-flash',
+    generationConfig: { maxOutputTokens: 1024 },
+  });
 
   try {
-    const message = await client.messages.create({
-      model: 'claude-sonnet-4-6',
-      max_tokens: 1024,
-      messages: [{ role: 'user', content: messageContent }],
-    });
+    let result;
+    if (resumeBase64) {
+      result = await model.generateContent([
+        { inlineData: { mimeType: mimeType || 'application/pdf', data: resumeBase64 } },
+        ANALYSIS_PROMPT,
+      ]);
+    } else {
+      result = await model.generateContent(
+        `${ANALYSIS_PROMPT}\n\n<resume>\n${resumeText.slice(0, 40000)}\n</resume>`
+      );
+    }
 
-    const rawText = message.content[0].text;
-    const jsonStr = rawText
-      .replace(/^```json\s*/m, '')
-      .replace(/^```\s*/m, '')
-      .replace(/```\s*$/m, '')
-      .trim();
-
+    const rawText = result.response.text();
+    const jsonStr = stripFences(rawText);
     const analysis = JSON.parse(jsonStr);
     return res.status(200).json(analysis);
   } catch (err) {
     console.error('analyze-resume error:', err);
     if (err instanceof SyntaxError) {
       return res.status(500).json({ error: 'Failed to parse resume analysis. Please try again.' });
+    }
+    const msg = err?.message || '';
+    if (msg.includes('API_KEY') || msg.includes('403')) {
+      return res.status(401).json({ error: 'Invalid Gemini API key. Check your key at aistudio.google.com.' });
     }
     return res.status(500).json({ error: 'Failed to analyze resume. Please try again.' });
   }
