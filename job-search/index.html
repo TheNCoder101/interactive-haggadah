@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JobAI — AI-Powered Job Search</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💼</text></svg>">
+</head>
+<body>
+
+  <!-- HEADER (shown from screen 2+) -->
+  <header class="app-header" id="appHeader">
+    <div class="header-inner">
+      <span class="app-logo">💼 JobAI</span>
+      <button class="btn-liked" id="btnShowLiked">
+        <span class="liked-icon">★</span>
+        Saved Jobs (<span id="likedCount">0</span>)
+      </button>
+    </div>
+  </header>
+
+  <!-- SCREEN 1: Resume Input -->
+  <section class="screen screen--active" id="screenResume">
+    <div class="screen-inner">
+      <div class="hero-badge">AI-Powered</div>
+      <h1 class="screen-title">Find Your<br>Dream Job</h1>
+      <p class="screen-subtitle">Upload your resume and let AI match you with real, open positions tailored to your skills.</p>
+
+      <div class="input-toggle" id="inputToggle">
+        <button class="toggle-btn toggle-btn--active" id="togglePaste" onclick="switchInputMode('paste')">Paste Text</button>
+        <button class="toggle-btn" id="toggleFile" onclick="switchInputMode('file')">Upload PDF</button>
+      </div>
+
+      <div class="input-area" id="inputPaste">
+        <textarea
+          id="resumeTextarea"
+          class="resume-textarea"
+          placeholder="Paste your resume here — include your work experience, skills, and education..."
+          rows="12"
+        ></textarea>
+      </div>
+
+      <div class="input-area input-area--hidden" id="inputFile">
+        <label class="file-drop-zone" id="fileDropZone">
+          <div class="drop-icon">📄</div>
+          <div class="drop-text">Drop your PDF here or <span class="drop-link">click to browse</span></div>
+          <div class="drop-hint">PDF files only · Max 5MB</div>
+          <input type="file" id="fileInput" accept=".pdf" class="file-input-hidden">
+        </label>
+        <div class="file-selected" id="fileSelected"></div>
+      </div>
+
+      <div class="error-msg" id="resumeError"></div>
+
+      <button class="btn-primary" id="btnAnalyze" onclick="handleAnalyzeClick()">
+        Analyze Resume →
+      </button>
+
+      <p class="screen-hint">Your resume is processed securely and never stored.</p>
+    </div>
+  </section>
+
+  <!-- SCREEN 2: Preferences -->
+  <section class="screen" id="screenPrefs">
+    <div class="screen-inner screen-inner--wide">
+
+      <div class="resume-summary-card" id="resumeSummaryCard">
+        <!-- Populated by JS -->
+      </div>
+
+      <h2 class="prefs-heading">Refine Your Search</h2>
+
+      <div class="prefs-form">
+        <div class="form-group">
+          <label class="form-label">Desired Role / Title</label>
+          <input type="text" class="form-input" id="prefRole" placeholder="e.g. Senior Product Manager">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Location</label>
+          <input type="text" class="form-input" id="prefLocation" placeholder="e.g. New York, NY — or just Remote">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Work Type <span class="label-hint">(select all that apply)</span></label>
+          <div class="pill-group" id="prefWorkType" data-multi="true">
+            <button class="pill" data-value="remote">Remote</button>
+            <button class="pill" data-value="hybrid">Hybrid</button>
+            <button class="pill" data-value="onsite">On-site</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Job Type</label>
+          <div class="pill-group" id="prefJobType" data-multi="false">
+            <button class="pill" data-value="full-time">Full-time</button>
+            <button class="pill" data-value="part-time">Part-time</button>
+            <button class="pill" data-value="contract">Contract</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Salary Range</label>
+          <div class="pill-group" id="prefSalary" data-multi="false">
+            <button class="pill" data-value="under-80k">Under $80k</button>
+            <button class="pill" data-value="80-120k">$80–120k</button>
+            <button class="pill" data-value="120-160k">$120–160k</button>
+            <button class="pill" data-value="160-200k">$160–200k</button>
+            <button class="pill" data-value="200k-plus">$200k+</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Experience Level</label>
+          <div class="pill-group" id="prefExperience" data-multi="false">
+            <button class="pill" data-value="entry">Entry</button>
+            <button class="pill" data-value="mid">Mid-level</button>
+            <button class="pill" data-value="senior">Senior</button>
+            <button class="pill" data-value="lead">Lead / Staff</button>
+            <button class="pill" data-value="executive">Executive</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="error-msg" id="prefsError"></div>
+      <button class="btn-primary" id="btnFindJobs" onclick="handleFindJobsClick()">
+        Find My Jobs →
+      </button>
+    </div>
+  </section>
+
+  <!-- SCREEN 3: Loading -->
+  <section class="screen" id="screenLoading">
+    <div class="screen-inner screen-inner--center">
+      <div class="loader-ring"></div>
+      <h2 class="loader-title">Finding your matches...</h2>
+      <p class="loader-subtitle" id="loaderSubtitle">Starting job search agent</p>
+      <div class="loader-steps">
+        <div class="loader-step" id="lstep1">
+          <span class="lstep-icon">○</span> Analyzing your profile
+        </div>
+        <div class="loader-step" id="lstep2">
+          <span class="lstep-icon">○</span> Searching job boards
+        </div>
+        <div class="loader-step" id="lstep3">
+          <span class="lstep-icon">○</span> Curating best matches
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 4: Swipe UI -->
+  <section class="screen" id="screenSwipe">
+    <div class="swipe-ui">
+
+      <div class="swipe-stats">
+        <span class="stat-item">
+          <span class="stat-num" id="queueCount">0</span> remaining
+        </span>
+        <span class="stat-divider">·</span>
+        <span class="stat-item stat-liked">
+          <span class="stat-num" id="swipeLikedCount">0</span> saved
+        </span>
+        <span class="stat-divider">·</span>
+        <span class="stat-item stat-fetching" id="statFetching" style="display:none">
+          Loading more...
+        </span>
+      </div>
+
+      <div class="card-stack" id="cardStack">
+        <!-- Cards injected by JS -->
+      </div>
+
+      <div class="swipe-actions">
+        <button class="action-btn action-btn--no" id="btnNo" title="Skip this job">
+          <span class="action-icon">✕</span>
+        </button>
+        <button class="action-btn action-btn--yes" id="btnYes" title="Save this job">
+          <span class="action-icon">♥</span>
+        </button>
+      </div>
+
+      <p class="swipe-hint">Swipe right to save · Swipe left to skip</p>
+    </div>
+  </section>
+
+  <!-- SCREEN 5: Liked Jobs -->
+  <section class="screen" id="screenLiked">
+    <div class="screen-inner screen-inner--wide">
+      <div class="liked-header">
+        <div>
+          <h2 class="liked-title">Saved Jobs</h2>
+          <p class="liked-count-text"><span id="likedListCount">0</span> jobs saved</p>
+        </div>
+        <button class="btn-back" id="btnBackToSwipe" onclick="showScreen('screenSwipe')">← Keep Swiping</button>
+      </div>
+
+      <div class="liked-empty" id="likedEmpty">
+        <div class="liked-empty-icon">💼</div>
+        <p>No saved jobs yet.</p>
+        <p class="liked-empty-hint">Swipe right on jobs you like!</p>
+      </div>
+
+      <div class="liked-list" id="likedList">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
